@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TGGS Campus 3D — Digital Twin Viewport | KMUTNB</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- WebGL 3D Viewport -->
+    <div id="viewport" aria-label="TGGS Campus 3D Viewport"></div>
+
+    <!-- 3D-Projected Spatial HTML Labels Layer -->
+    <div id="labels-layer" aria-hidden="false"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay">
+      <div class="loading-card glass-panel">
+        <div class="loading-spinner"></div>
+        <div class="loading-title">Loading TGGS Campus 3D Model</div>
+        <div class="loading-sub" id="loading-status">กำลังโหลดและ Calibrate โมเดล .glb ด้วย Box3...</div>
+        <div class="loading-bar-track">
+          <div class="loading-bar-fill" id="loading-bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Header Bar -->
+    <header class="hud-header glass-panel">
+      <div class="brand">
+        <span class="brand-badge">TGGS</span>
+        <div class="brand-text">
+          <h1>TGGS Campus 3D Digital Twin</h1>
+          <p>KMUTNB • 010123219 Lab 03 • <span id="calibration-badge">Box3 Calibrating...</span></p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="pill-group" role="group" aria-label="Camera Mode">
+          <button id="btn-cam-persp" class="pill-btn active" data-cam="perspective" title="Perspective Orbit Camera">
+            Perspective
+          </button>
+          <button id="btn-cam-iso" class="pill-btn" data-cam="isometric" title="Isometric Orthographic Camera (45°)">
+            Isometric
+          </button>
+        </div>
+
+        <button id="btn-toggle-labels" class="icon-btn active" title="Toggle 3D Spatial Labels / เปิด-ปิดป้ายชื่อ 3D">
+          <span class="dot-indicator"></span>
+          <span>Labels / ป้าย</span>
+        </button>
+
+        <button id="btn-toggle-hud" class="icon-btn" title="Collapse / Expand Control Panel (พับแผงควบคุม)">
+          <span id="hud-toggle-text">Hide UI</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Right Control Drawer (Dark Glass HUD) -->
+    <aside id="control-drawer" class="hud-drawer glass-panel" aria-label="Digital Twin Controls">
+      <!-- Lighting & Atmosphere -->
+      <section class="panel-section">
+        <div class="section-header">
+          <span class="section-tag">01 • ATMOSPHERE</span>
+          <span class="section-th">แสงและบรรยากาศ</span>
+        </div>
+        <div class="segmented-3" role="group" aria-label="Time of Day Lighting">
+          <button class="seg-btn active" data-time="day">☀️ Day<small>กลางวัน</small></button>
+          <button class="seg-btn" data-time="sunset">🌇 Sunset<small>เย็น</small></button>
+          <button class="seg-btn" data-time="night">🌙 Night<small>กลางคืน</small></button>
+        </div>
+      </section>
+
+      <!-- Camera Focus Presets (Lerp) -->
+      <section class="panel-section">
+        <div class="section-header">
+          <span class="section-tag">02 • LERP FOCUS</span>
+          <span class="section-th">โฟกัสมุมกล้อง</span>
+        </div>
+        <div class="focus-grid">
+          <button class="focus-btn active" data-focus="overview">
+            <strong>Overview</strong>
+            <span>ภาพรวมตึก</span>
+          </button>
+          <button class="focus-btn" data-focus="entrance">
+            <strong>Main Entrance</strong>
+            <span>ทางเข้าหลัก</span>
+          </button>
+          <button class="focus-btn" data-focus="coffee">
+            <strong>Rocker Coffee</strong>
+            <span>โซนร้านกาแฟ</span>
+          </button>
+          <button class="focus-btn" data-focus="signage">
+            <strong>TGGS Signage</strong>
+            <span>ป้ายหน้าตึก</span>
+          </button>
+          <button class="focus-btn focus-btn-wide" data-focus="rooftop">
+            <strong>Rooftop HVAC Unit</strong>
+            <span>ดาดฟ้า &amp; พัดลมระบายอากาศ</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Articulation (THREE.Group Pivots) & Telemetry -->
+      <section class="panel-section">
+        <div class="section-header">
+          <span class="section-tag">03 • PIVOT &amp; TELEMETRY</span>
+          <span class="section-th">จุดหมุน &amp; ค่าจำลอง</span>
+        </div>
+
+        <!-- Pivot 1: Main Entrance Glazed Door Hinge -->
+        <div class="control-row">
+          <div class="control-label">
+            <span>Entrance Door Pivot</span>
+            <small>บานพับประตูทางเข้า (Y-Axis)</small>
+          </div>
+          <button id="btn-toggle-door" class="toggle-chip" aria-pressed="false">
+            <span id="door-status-text">CLOSED</span>
+          </button>
+        </div>
+
+        <!-- Pivot 2: Rooftop HVAC Fan & Telemetry Load -->
+        <div class="telemetry-box">
+          <div class="telemetry-top">
+            <div>
+              <span class="telemetry-name">Rooftop HVAC Load</span>
+              <small class="telemetry-sub">พัดลมดาดฟ้า (THREE.Group)</small>
+            </div>
+            <span id="hvac-status-pill" class="status-pill nominal">NOMINAL</span>
+          </div>
+
+          <div class="telemetry-metrics">
+            <span id="hvac-temp-readout" class="mono">42°C</span>
+            <span id="hvac-rpm-readout" class="mono">1,180 RPM</span>
+          </div>
+
+          <input
+            id="hvac-slider"
+            type="range"
+            min="25"
+            max="95"
+            step="1"
+            value="42"
+            aria-label="Rooftop HVAC Temperature Load"
+          />
+          <div class="slider-scale mono">
+            <span>25°C</span>
+            <span>65°C Warn</span>
+            <span>80°C Crit</span>
+            <span>95°C</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Calibration & Debug Helpers -->
+      <section class="panel-section panel-section-compact">
+        <div class="control-row">
+          <div class="control-label">
+            <span>Box3 &amp; Axes Helpers</span>
+            <small>แสดงขอบเขต Box3 และแกน XYZ</small>
+          </div>
+          <button id="btn-toggle-helpers" class="toggle-chip" aria-pressed="false">OFF</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Bottom-Left Raycast Part Inspector Card -->
+    <section id="inspector-card" class="inspector-card glass-panel" aria-live="polite">
+      <div class="inspector-header">
+        <div>
+          <span class="section-tag">RAYCAST INSPECTOR • คลิกเลือกชิ้นส่วน</span>
+          <h2 id="inspector-title">Click any building part</h2>
+          <p id="inspector-subtitle" class="inspector-th">คลิกที่ส่วนใดก็ได้ของตึกหรือรอบตึกเพื่อดูรายละเอียด</p>
+        </div>
+        <button id="btn-clear-selection" class="close-btn hidden" title="Clear selection">✕</button>
+      </div>
+
+      <div id="inspector-body" class="inspector-body hidden">
+        <div class="inspector-meta-grid">
+          <div class="meta-item">
+            <span class="meta-label">Mesh Name</span>
+            <span id="inspector-mesh" class="meta-value mono">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Zone / โซน</span>
+            <span id="inspector-zone" class="meta-value">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Material</span>
+            <span id="inspector-material" class="meta-value mono">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Status / สถานะ</span>
+            <span id="inspector-status" class="meta-value status-ok">—</span>
+          </div>
+        </div>
+        <p id="inspector-desc" class="inspector-desc"></p>
+      </div>
+
+      <div id="inspector-hint" class="inspector-hint">
+        <span>🖱️ Drag to orbit • Scroll to zoom • Click (&lt;5px guard) to inspect</span>
+      </div>
+    </section>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
